@@ -1,0 +1,61 @@
+### Puntada Exacta - IntelliJ IDEA HTTP Client (sin frontend)
+@host = http://localhost:8080
+
+### Estado de la API
+GET {{host}}/actuator/health
+
+### Datos de ejemplo
+GET {{host}}/api/dashboard
+
+### Trabajadores existentes
+GET {{host}}/api/trabajadores
+
+### Tarifas vigentes
+GET {{host}}/api/tarifas
+
+### Catálogos
+GET {{host}}/api/catalogos/cargos
+
+### Registrar producción: 80 * S/1.50 = S/120.00
+POST {{host}}/api/producciones
+Content-Type: application/json
+
+{
+  "trabajadorId": 1,
+  "tarifaId": 1,
+  "fecha": "2026-10-26",
+  "cantidad": 80
+}
+
+### Registrar adelanto
+POST {{host}}/api/adelantos
+Content-Type: application/json
+
+{
+  "trabajadorId": 1,
+  "fecha": "2026-10-28",
+  "monto": 20.00,
+  "motivo": "Pasajes"
+}
+
+### Previsualizar pago sin confirmar
+GET {{host}}/api/pagos/preview?trabajadorId=1&desde=2026-10-26&hasta=2026-10-31
+
+### Cerrar semana y generar automáticamente PDF
+POST {{host}}/api/pagos
+Content-Type: application/json
+
+{
+  "trabajadorId": 1,
+  "desde": "2026-10-26",
+  "hasta": "2026-10-31"
+}
+
+### Obtener el cierre generado: id 1
+GET {{host}}/api/pagos/1
+
+### Descargar boleta real (PDF)
+GET {{host}}/api/pagos/1/boleta
+
+### Listar pagos
+GET {{host}}/api/pagos

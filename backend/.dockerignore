@@ -1,0 +1,7 @@
+target
+.idea
+*.iml
+storage
+.env
+.git
+*.log

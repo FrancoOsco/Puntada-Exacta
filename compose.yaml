@@ -1,0 +1,39 @@
+name: puntadaexacta-springboot
+
+services:
+  postgres:
+    extends:
+      file: database/compose.yaml
+      service: postgres
+  api:
+    profiles: ["full"]
+    build: ./backend
+    container_name: puntada-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-puntada_exacta}
+      POSTGRES_USER: ${POSTGRES_USER:-puntada}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-puntada_dev_2026}
+      PDF_STORAGE: /app/storage/boletas
+      TZ: America/Lima
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - puntada_pdfs:/app/storage/boletas
+  frontend:
+    profiles: ["full"]
+    build: ./frontend
+    container_name: puntada-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:4200:80"
+volumes:
+  puntada_pgdata:
+  puntada_pdfs:

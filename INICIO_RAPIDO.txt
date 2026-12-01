@@ -1,0 +1,36 @@
+PUNTADA EXACTA - Java 21 + Spring Boot + PostgreSQL + Angular 20
+
+OPCION 1: Docker Desktop (todo junto)
+1. Abrir Docker Desktop y esperar a que este activo.
+2. Desde la raiz: docker compose --profile full up -d --build
+   La primera compilacion requiere Internet.
+3. Abrir http://localhost:4200
+4. Verificar backend: http://localhost:8080/actuator/health
+5. En Docker Desktop aparecen puntada-postgres, puntada-api y puntada-web.
+   En siguientes ocasiones, iniciar los contenedores existentes desde Docker Desktop.
+
+OPCION 2: Docker + IntelliJ + Angular local
+1. Desde database/: docker compose up -d
+   Alternativa desde la raiz: docker compose up -d postgres
+2. Abrir backend/ o backend/pom.xml en IntelliJ, SDK Java 21, importar Maven.
+3. Ejecutar PuntadaExactaApplication.java y comprobar /actuator/health.
+4. Instalar Node.js 22.12+; desde frontend: npm install y npm start
+5. Abrir http://localhost:4200. Mantener el servidor Angular encendido.
+
+DEMO
+- Trabajadores: datos iniciales incluyen a Carlos Alberto Gomez Ruiz.
+- Tarifas: Polo basico / Remalle S/ 1.50 por unidad.
+- Produccion: registrar 80 unidades con fecha de hoy.
+- Adelantos: registrar S/ 20 con fecha de hoy.
+- Pagos semanales: seleccionar trabajador y periodo que incluya ambos registros.
+- Calcular vista previa: S/ 120 - S/ 20 = S/ 100 (si no hay otros pendientes).
+- Marcar confirmacion y confirmar pago. Descargar PDF en Boletas.
+- Si ya se cerro el periodo, usar otro periodo valido o un nuevo trabajador de prueba.
+
+IMPORTANTE: no mezclar las dos modalidades. Si vienes del modo Docker completo,
+detener primero puntada-api y puntada-web desde Docker Desktop.
+El Compose de database/ permite iniciar solo PostgreSQL.
+Se conserva el nombre tecnico de Compose puntadaexacta-springboot para reutilizar
+los volumenes de la version anterior si se uso el nombre por defecto. No usar docker compose down -v si
+quieres conservar datos y PDFs. Las credenciales son locales de desarrollo.
+No hay autenticacion; no exponer el sistema a Internet. No incluye Python.

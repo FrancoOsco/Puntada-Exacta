@@ -1,0 +1,22 @@
+name: puntadaexacta-springboot
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: puntada-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-puntada_exacta}
+      POSTGRES_USER: ${POSTGRES_USER:-puntada}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-puntada_dev_2026}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - puntada_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+volumes:
+  puntada_pgdata:

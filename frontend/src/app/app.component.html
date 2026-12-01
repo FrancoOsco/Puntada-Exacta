@@ -1,0 +1,778 @@
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">PE</div>
+      <div><strong>Puntada Exacta</strong><small>GESTIÓN TEXTIL</small></div>
+    </div>
+    <div class="nav-label">OPERACIONES</div>
+    <nav aria-label="Menú principal">
+      @for (item of nav; track item.id) {
+        <button
+          type="button"
+          [class.active]="view === item.id"
+          [attr.aria-current]="view === item.id ? 'page' : null"
+          [disabled]="busy"
+          (click)="navigate(item.id)"
+        >
+          <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span
+          >{{ item.label }}
+        </button>
+      }
+    </nav>
+    <div class="sidebar-foot">
+      <span class="dot" [class.online]="connected"></span
+      >{{ connected ? 'API conectada' : 'Sin conexión confirmada'
+      }}
+    </div>
+  </aside>
+  <main>
+    <header class="topbar">
+      <span>Panel administrativo</span>
+      <div class="top-right">
+        <span>{{ hoy | date: 'dd/MM/yyyy' : 'UTC' }}</span>
+        <div class="avatar" title="Modo local, sin autenticación">PE</div>
+      </div>
+    </header>
+    <div class="content">
+      <div class="page-heading">
+        <div>
+          <div class="eyebrow">PUNTADA EXACTA / {{ title.label }}</div>
+          <h1>{{ title.label }}</h1>
+          <p>{{ title.desc }}</p>
+        </div>
+        <button class="secondary" type="button" [disabled]="busy" (click)="refresh()">
+          ↻ Actualizar
+        </button>
+      </div>
+      @if (busy) {
+        <div class="notice neutral" role="status">Procesando solicitud…</div>
+      }
+      @if (error) {
+        <div class="notice error" role="alert">{{ error }}</div>
+      }
+      @if (success) {
+        <div class="notice success" role="status">{{ success }}</div>
+      }
+      @switch (view) {
+        @case ('inicio') {
+          @if (dashboard; as d) {
+            <div class="metrics">
+              <article>
+                <span>Trabajadores activos</span><strong>{{ d.trabajadoresActivos }}</strong
+                ><small>Personal habilitado</small>
+              </article>
+              <article>
+                <span>Producción pendiente semanal</span
+                ><strong>{{ money(d.produccionPendienteSemana) }}</strong
+                ><small>Valor de producción sin liquidar</small>
+              </article>
+              <article>
+                <span>Adelantos pendientes</span><strong>{{ money(d.adelantosPendientes) }}</strong
+                ><small>Anticipos por descontar</small>
+              </article>
+              <article>
+                <span>Cierre de la semana</span
+                ><strong class="date-value">{{
+                  d.siguienteCierre | date: 'dd/MM/yyyy' : 'UTC'
+                }}</strong
+                ><small>Según calendario del taller</small>
+              </article>
+            </div>
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Últimos registros de producción</h2>
+                  <p>Movimientos registrados en PostgreSQL</p>
+                </div>
+                <button [disabled]="busy" (click)="navigate('produccion')">
+                  Registrar producción
+                </button>
+              </div>
+              <ng-container
+                *ngTemplateOutlet="productionTable; context: { $implicit: d.ultimosRegistros }"
+              ></ng-container>
+            </section>
+            <section class="panel">
+              <h2>Accesos rápidos</h2>
+              <div class="actions">
+                <button class="secondary" [disabled]="busy" (click)="navigate('trabajadores')">
+                  Nuevo trabajador</button
+                ><button class="secondary" [disabled]="busy" (click)="navigate('adelantos')">
+                  Registrar adelanto</button
+                ><button [disabled]="busy" (click)="navigate('pagos')">
+                  Calcular pago semanal
+                </button>
+              </div>
+            </section>
+          } @else {
+            <section class="panel empty">
+              No hay datos disponibles. Inicia Spring Boot y pulsa Actualizar.
+            </section>
+          }
+        }
+        @case ('trabajadores') {
+          <section class="panel">
+            <h2>
+              {{
+                workerEdit === null ? 'Registrar trabajador' : 'Editar trabajador #' + workerEdit
+              }}
+            </h2>
+            <p>Completa la información del personal.</p>
+            <form #wf="ngForm" (ngSubmit)="saveWorker()">
+              <fieldset [disabled]="busy">
+                <div class="fields">
+                  <label
+                    >Nombres<input
+                      name="nombres"
+                      [(ngModel)]="worker.nombres"
+                      maxlength="60"
+                      required /></label
+                  ><label
+                    >Apellidos<input
+                      name="apellidos"
+                      [(ngModel)]="worker.apellidos"
+                      maxlength="60"
+                      required
+                  /></label>
+                  <label
+                    >DNI<input
+                      name="dni"
+                      [(ngModel)]="worker.dni"
+                      inputmode="numeric"
+                      pattern="[0-9]{8}"
+                      maxlength="8"
+                      required /></label
+                  ><label
+                    >Teléfono<input name="telefono" [(ngModel)]="worker.telefono" maxlength="15"
+                  /></label>
+                  <label
+                    >Taller<select name="taller" [(ngModel)]="worker.tallerId" required>
+                      <option [ngValue]="null">Seleccionar</option>
+                      @for (t of talleres; track t.id) {
+                        <option [ngValue]="t.id">{{ t.nombre }}</option>
+                      }
+                    </select></label
+                  >
+                  <label
+                    >Cargo<select name="cargo" [(ngModel)]="worker.cargoId" required>
+                      <option [ngValue]="null">Seleccionar</option>
+                      @for (c of cargos; track c.id) {
+                        <option [ngValue]="c.id">{{ c.nombre }}</option>
+                      }
+                    </select></label
+                  >
+                  <label
+                    >Fecha de ingreso<input
+                      type="date"
+                      name="ingreso"
+                      [(ngModel)]="worker.fechaIngreso"
+                      required
+                  /></label>
+                </div>
+                <div class="actions">
+                  <button type="submit" [disabled]="wf.invalid || busy">Guardar trabajador</button
+                  ><button type="button" class="secondary" (click)="resetWorker()">
+                    Limpiar / cancelar
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+          </section>
+          <section class="panel">
+            <div class="panel-head">
+              <h2>
+                Personal registrado <span class="count">{{ trabajadores.length }}</span>
+              </h2>
+              <input
+                class="search"
+                aria-label="Buscar trabajadores"
+                placeholder="Buscar por nombre o DNI"
+                [(ngModel)]="search"
+              />
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Trabajador</th>
+                    <th>DNI</th>
+                    <th>Cargo</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (t of filteredWorkers; track t.id) {
+                    <tr>
+                      <td>
+                        <b>{{ name(t) }}</b
+                        ><small>{{ t.telefono || 'Sin teléfono' }}</small>
+                      </td>
+                      <td>{{ t.dni }}</td>
+                      <td>{{ t.cargo }}</td>
+                      <td>
+                        <span class="tag" [class.good]="t.activo">{{
+                          t.activo ? 'Activo' : 'Inactivo'
+                        }}</span>
+                      </td>
+                      <td>
+                        <div class="row-actions">
+                          <button
+                            class="secondary compact"
+                            [disabled]="busy"
+                            (click)="editWorker(t)"
+                          >
+                            Editar</button
+                          ><button
+                            class="secondary compact"
+                            [disabled]="busy"
+                            (click)="toggleWorker(t)"
+                          >
+                            {{ t.activo ? 'Desactivar' : 'Activar' }}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="5" class="empty">No hay trabajadores para mostrar.</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+        @case ('tarifas') {
+          <section class="panel">
+            <h2>
+              {{ tarifaEdit === null ? 'Nueva tarifa' : 'Cambiar precio de tarifa #' + tarifaEdit }}
+            </h2>
+            <p>Los registros de producción conservan el precio aplicado originalmente.</p>
+            <form #tf="ngForm" (ngSubmit)="saveTarifa()">
+              <fieldset [disabled]="busy">
+                <div class="fields">
+                  <label
+                    >Prenda<select
+                      name="prenda"
+                      [(ngModel)]="tarifa.prendaId"
+                      [disabled]="tarifaEdit !== null"
+                      required
+                    >
+                      <option [ngValue]="null">Seleccionar</option>
+                      @for (p of prendas; track p.id) {
+                        <option [ngValue]="p.id">{{ p.nombre }}</option>
+                      }
+                    </select></label
+                  >
+                  <label
+                    >Operación<select
+                      name="operacion"
+                      [(ngModel)]="tarifa.operacionId"
+                      [disabled]="tarifaEdit !== null"
+                      required
+                    >
+                      <option [ngValue]="null">Seleccionar</option>
+                      @for (o of operaciones; track o.id) {
+                        <option [ngValue]="o.id">{{ o.nombre }}</option>
+                      }
+                    </select></label
+                  >
+                  <label
+                    >Precio por unidad (S/)<input
+                      type="number"
+                      name="precio"
+                      [(ngModel)]="tarifa.precioUnitario"
+                      min="0.01"
+                      max="9999.99"
+                      step="0.01"
+                      required
+                  /></label>
+                </div>
+                <div class="actions">
+                  <button type="submit" [disabled]="tf.invalid || busy">Guardar tarifa</button
+                  ><button type="button" class="secondary" (click)="resetTarifa()">
+                    Limpiar / cancelar
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+          </section>
+          <section class="panel">
+            <h2>
+              Tarifas registradas <span class="count">{{ tarifas.length }}</span>
+            </h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Prenda</th>
+                    <th>Operación</th>
+                    <th>Precio unitario</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (t of tarifas; track t.id) {
+                    <tr>
+                      <td>{{ t.prenda }}</td>
+                      <td>{{ t.operacion }}</td>
+                      <td class="num">{{ money(t.precioUnitario) }}</td>
+                      <td>
+                        <span class="tag" [class.good]="t.activo">{{
+                          t.activo ? 'Activa' : 'Inactiva'
+                        }}</span>
+                      </td>
+                      <td>
+                        <div class="row-actions">
+                          <button
+                            class="secondary compact"
+                            [disabled]="busy"
+                            (click)="editTarifa(t)"
+                          >
+                            Editar precio</button
+                          ><button
+                            class="secondary compact"
+                            [disabled]="busy"
+                            (click)="toggleTarifa(t)"
+                          >
+                            {{ t.activo ? 'Desactivar' : 'Activar' }}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="5" class="empty">No hay tarifas registradas.</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+        @case ('produccion') {
+          <section class="panel">
+            <h2>Registrar producción</h2>
+            <p>Selecciona un trabajador y una tarifa activa.</p>
+            <form #pf="ngForm" (ngSubmit)="saveProduccion()">
+              <fieldset [disabled]="busy">
+                <div class="fields">
+                  <label
+                    >Trabajador<select name="trabajador" [(ngModel)]="prod.trabajadorId" required>
+                      <option [ngValue]="null">Seleccionar</option>
+                      @for (t of activos; track t.id) {
+                        <option [ngValue]="t.id">{{ name(t) }}</option>
+                      }
+                    </select></label
+                  >
+                  <label
+                    >Prenda y operación<select name="tarifa" [(ngModel)]="prod.tarifaId" required>
+                      <option [ngValue]="null">Seleccionar</option>
+                      @for (t of tarifasActivas; track t.id) {
+                        <option [ngValue]="t.id">
+                          {{ t.prenda }} · {{ t.operacion }} · {{ money(t.precioUnitario) }}
+                        </option>
+                      }
+                    </select></label
+                  >
+                  <label
+                    >Fecha<input
+                      type="date"
+                      name="fecha"
+                      [(ngModel)]="prod.fecha"
+                      [max]="hoy"
+                      required /></label
+                  ><label
+                    >Unidades producidas<input
+                      type="number"
+                      name="cantidad"
+                      [(ngModel)]="prod.cantidad"
+                      min="1"
+                      max="2147483647"
+                      step="1"
+                      required
+                  /></label>
+                </div>
+                <div class="actions">
+                  <button
+                    type="submit"
+                    [disabled]="
+                      pf.invalid ||
+                      busy ||
+                      prod.fecha > hoy ||
+                      (prod.cantidad !== null && prod.cantidad % 1 !== 0)
+                    "
+                  >
+                    Registrar producción
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+          </section>
+          <section class="panel">
+            <h2>Consultar producción</h2>
+            <form #pq="ngForm" (ngSubmit)="queryProducciones()">
+              <fieldset [disabled]="busy">
+                <div class="fields filter">
+                  <label
+                    >Trabajador<select
+                      name="trabajador"
+                      [(ngModel)]="prodFilter.trabajadorId"
+                      required
+                    >
+                      <option [ngValue]="null">Seleccionar</option>
+                      @for (t of trabajadores; track t.id) {
+                        <option [ngValue]="t.id">{{ name(t) }}</option>
+                      }
+                    </select></label
+                  ><label
+                    >Desde<input
+                      type="date"
+                      name="desde"
+                      [(ngModel)]="prodFilter.desde"
+                      required /></label
+                  ><label
+                    >Hasta<input
+                      type="date"
+                      name="hasta"
+                      [(ngModel)]="prodFilter.hasta"
+                      required /></label
+                  ><button class="secondary" type="submit" [disabled]="pq.invalid || busy">
+                    Consultar
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+            <ng-container
+              *ngTemplateOutlet="productionTable; context: { $implicit: producciones }"
+            ></ng-container>
+          </section>
+        }
+        @case ('adelantos') {
+          <section class="panel">
+            <h2>Registrar adelanto</h2>
+            <p>Los anticipos pendientes serán descontados en el próximo cierre aplicable.</p>
+            <form #af="ngForm" (ngSubmit)="saveAdelanto()">
+              <fieldset [disabled]="busy">
+                <div class="fields">
+                  <label
+                    >Trabajador<select name="trabajador" [(ngModel)]="adel.trabajadorId" required>
+                      <option [ngValue]="null">Seleccionar</option>
+                      @for (t of activos; track t.id) {
+                        <option [ngValue]="t.id">{{ name(t) }}</option>
+                      }
+                    </select></label
+                  ><label
+                    >Fecha<input
+                      type="date"
+                      name="fecha"
+                      [(ngModel)]="adel.fecha"
+                      [max]="hoy"
+                      required /></label
+                  ><label
+                    >Monto (S/)<input
+                      type="number"
+                      name="monto"
+                      [(ngModel)]="adel.monto"
+                      min="0.01"
+                      max="999999.99"
+                      step="0.01"
+                      required /></label
+                  ><label
+                    >Motivo (opcional)<input
+                      name="motivo"
+                      [(ngModel)]="adel.motivo"
+                      maxlength="100"
+                  /></label>
+                </div>
+                <div class="actions">
+                  <button type="submit" [disabled]="af.invalid || busy || adel.fecha > hoy">
+                    Registrar adelanto
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+          </section>
+          <section class="panel">
+            <h2>Historial de adelantos</h2>
+            <div class="fields filter">
+              <label
+                >Trabajador<select [(ngModel)]="adelFilter" [disabled]="busy">
+                  <option [ngValue]="null">Seleccionar</option>
+                  @for (t of trabajadores; track t.id) {
+                    <option [ngValue]="t.id">{{ name(t) }}</option>
+                  }
+                </select></label
+              ><button
+                class="secondary"
+                [disabled]="busy || adelFilter === null"
+                (click)="queryAdelantos()"
+              >
+                Consultar
+              </button>
+            </div>
+            <ng-container
+              *ngTemplateOutlet="advanceTable; context: { $implicit: adelantos }"
+            ></ng-container>
+          </section>
+        }
+        @case ('pagos') {
+          <section class="panel">
+            <h2>Calcular pago semanal</h2>
+            <p>
+              El cierre puede abarcar hasta siete días. La vista previa no registra ningún pago.
+            </p>
+            <form #cf="ngForm" (ngSubmit)="previewPago()">
+              <fieldset [disabled]="busy">
+                <div class="fields">
+                  <label
+                    >Trabajador<select
+                      name="trabajador"
+                      [(ngModel)]="cierre.trabajadorId"
+                      (ngModelChange)="invalidatePreview()"
+                      required
+                    >
+                      <option [ngValue]="null">Seleccionar</option>
+                      @for (t of trabajadores; track t.id) {
+                        <option [ngValue]="t.id">{{ name(t) }}</option>
+                      }
+                    </select></label
+                  ><label
+                    >Desde<input
+                      type="date"
+                      name="desde"
+                      [(ngModel)]="cierre.desde"
+                      (ngModelChange)="invalidatePreview()"
+                      [max]="hoy"
+                      required /></label
+                  ><label
+                    >Hasta<input
+                      type="date"
+                      name="hasta"
+                      [(ngModel)]="cierre.hasta"
+                      (ngModelChange)="invalidatePreview()"
+                      [max]="hoy"
+                      required
+                  /></label>
+                </div>
+                <div class="actions">
+                  <button
+                    type="submit"
+                    [disabled]="
+                      cf.invalid || busy || cierre.hasta > hoy || cierre.desde > cierre.hasta
+                    "
+                  >
+                    Calcular vista previa
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+          </section>
+          @if (preview; as p) {
+            <section class="panel">
+              <h2>Liquidación de {{ p.trabajador }}</h2>
+              <p>{{ p.desde }} — {{ p.hasta }} · Datos calculados por Spring Boot</p>
+              <ng-container *ngTemplateOutlet="breakdown; context: { $implicit: p }"></ng-container>
+              @if (p.producciones.length === 0 || p.pagoFinal < 0) {
+                <div class="notice error">
+                  No se puede confirmar: se requiere producción pendiente y un pago neto no
+                  negativo.
+                </div>
+              }
+              <div class="confirmation">
+                <label class="check"
+                  ><input type="checkbox" [(ngModel)]="confirmed" [disabled]="busy" />He revisado
+                  los importes y deseo cerrar este periodo.</label
+                ><button [disabled]="busy || !canConfirm" (click)="confirmPago()">
+                  Confirmar pago y generar boleta
+                </button>
+              </div>
+              <small class="muted"
+                >El cierre es definitivo y Java volverá a validar el saldo antes de
+                guardarlo.</small
+              >
+            </section>
+          }
+        }
+        @case ('boletas') {
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Pagos confirmados</h2>
+              <button class="secondary" [disabled]="busy" (click)="navigate('pagos')">
+                Nuevo cierre
+              </button>
+            </div>
+            <div class="fields filter">
+              <label
+                >Trabajador<select [(ngModel)]="pagoFilter" [disabled]="busy">
+                  <option [ngValue]="null">Todos</option>
+                  @for (t of trabajadores; track t.id) {
+                    <option [ngValue]="t.id">{{ name(t) }}</option>
+                  }
+                </select></label
+              ><button class="secondary" [disabled]="busy" (click)="queryPagos()">Consultar</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>N.º</th>
+                    <th>Trabajador</th>
+                    <th>Periodo</th>
+                    <th>Pago neto</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of pagos; track p.id) {
+                    <tr>
+                      <td>#{{ p.id }}</td>
+                      <td>{{ p.detalle.trabajador }}</td>
+                      <td>{{ p.detalle.desde }} — {{ p.detalle.hasta }}</td>
+                      <td class="num">{{ money(p.detalle.pagoFinal) }}</td>
+                      <td>
+                        <div class="row-actions">
+                          <button class="secondary compact" [disabled]="busy" (click)="detail(p)">
+                            Detalle</button
+                          ><button class="compact" [disabled]="busy" (click)="download(p)">
+                            PDF ↓
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="5" class="empty">No hay pagos confirmados.</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+          @if (selectedPago; as p) {
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Boleta #{{ p.id }} · {{ p.detalle.trabajador }}</h2>
+                  <p>Periodo {{ p.detalle.desde }} — {{ p.detalle.hasta }}</p>
+                </div>
+                <button class="secondary compact" (click)="selectedPago = null" [disabled]="busy">
+                  Cerrar detalle
+                </button>
+              </div>
+              <ng-container
+                *ngTemplateOutlet="breakdown; context: { $implicit: p.detalle }"
+              ></ng-container>
+              <div class="actions">
+                <button [disabled]="busy" (click)="download(p)">Descargar PDF</button
+                ><button class="secondary" [disabled]="busy" (click)="regenerate(p)">
+                  Regenerar PDF
+                </button>
+              </div>
+            </section>
+          }
+        }
+      }
+      <footer>Puntada Exacta · Proyecto académico · Uso local sin autenticación</footer>
+    </div>
+  </main>
+</div>
+<ng-template #productionTable let-rows
+  ><div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Trabajador</th>
+          <th>Prenda / operación</th>
+          <th>Unidades</th>
+          <th>Precio</th>
+          <th>Importe</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of rows; track r.id) {
+          <tr>
+            <td>{{ r.fecha }}</td>
+            <td>{{ r.trabajador }}</td>
+            <td>{{ r.prendaOperacion }}</td>
+            <td class="num">{{ r.cantidad }}</td>
+            <td>{{ money(r.precioAplicado) }}</td>
+            <td class="num">{{ money(r.importe) }}</td>
+            <td>
+              <span
+                class="tag"
+                [class.good]="r.estado === 'PAGADA'"
+                [class.pending]="r.estado === 'PENDIENTE'"
+                >{{ r.estado }}</span
+              >
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="7" class="empty">No hay registros de producción.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div></ng-template
+>
+<ng-template #advanceTable let-rows
+  ><div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Trabajador</th>
+          <th>Motivo</th>
+          <th>Monto</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of rows; track r.id) {
+          <tr>
+            <td>{{ r.fecha }}</td>
+            <td>{{ r.trabajador }}</td>
+            <td>{{ r.motivo || '—' }}</td>
+            <td class="num">{{ money(r.monto) }}</td>
+            <td>
+              <span
+                class="tag"
+                [class.good]="r.estado === 'DESCONTADO'"
+                [class.pending]="r.estado === 'PENDIENTE'"
+                >{{ r.estado }}</span
+              >
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="empty">No hay adelantos registrados.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div></ng-template
+>
+<ng-template #breakdown let-p
+  ><div class="metrics three">
+    <article>
+      <span>Producción valorizada</span><strong>{{ money(p.montoGanado) }}</strong>
+    </article>
+    <article>
+      <span>Adelantos a descontar</span><strong>{{ money(p.totalAdelantos) }}</strong>
+    </article>
+    <article class="net">
+      <span>Pago neto</span><strong>{{ money(p.pagoFinal) }}</strong>
+    </article>
+  </div>
+  <h3>Producción incluida</h3>
+  <ng-container
+    *ngTemplateOutlet="productionTable; context: { $implicit: p.producciones }"
+  ></ng-container>
+  <h3>Adelantos incluidos</h3>
+  <ng-container *ngTemplateOutlet="advanceTable; context: { $implicit: p.adelantos }"></ng-container
+></ng-template>

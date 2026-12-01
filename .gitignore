@@ -1,0 +1,14 @@
+# Entornos locales y credenciales
+.env
+.env.*
+!.env.example
+# IDE y compilaciones
+.idea/
+*.iml
+target/
+node_modules/
+dist/
+.angular/
+storage/
+*.log
+.DS_Store
